@@ -65,8 +65,8 @@ jobs:
         run: |
           OUT=$(lake env lean CheckAxioms.lean)
           echo "$OUT"
-          echo "$OUT" | grep -q "Erdos36.erdos_36_continuous_world_record"
-          echo "$OUT" | grep -q "Erdos36.erdos_36_discrete_world_record"
+          echo "$OUT" | grep -q "Erdos36.erdos_36_continuous_lower_bound"
+          echo "$OUT" | grep -q "Erdos36.erdos_36_discrete_lower_bound"
           echo "$OUT" | grep -q "propext, Classical.choice, Quot.sound"
           ! echo "$OUT" | grep -qE "sorryAx|Lean.ofReduceBool|Lean.trustCompiler"
 

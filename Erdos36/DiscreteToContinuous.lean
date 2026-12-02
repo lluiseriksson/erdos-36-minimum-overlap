@@ -3,20 +3,23 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Tactic
 
 /-!
-# Exact Finite-`n` Discrete-to-Continuous Embedding (Haugland 1996 / White 2022)
+# Exact Finite-`n` Discrete-to-Continuous Embedding (Haugland 1996, Lemma 1)
+
+Lean 4 formalization of the step-function embedding in Lemma 1 of Jan Kristian Haugland,
+"Advances in the minimum overlap problem", *J. Number Theory* 58 (1996), 71–78.
 
 For any `n ≥ 1` and any subset `A ⊆ Fin (2 * n)` with `A.card = n`, define the discrete overlap
 at shift `d : ℤ`:
   `discreteOverlap A d = ((A ×ˢ Aᶜ).filter (fun p => (p.2 : ℤ) - (p.1 : ℤ) = d)).card`
 and the piecewise-constant step profile `stepProfile n A : ℝ → ℝ` on `[-1, 1]`.
 
-We prove:
+We formalize:
 1. `validProfile_stepProfile`: `stepProfile n A` is a `ValidProfile`.
 2. `overlap_stepProfile_le`: for EVERY `x : ℝ`, if `∀ d : ℤ, discreteOverlap A d ≤ M`, then
    `overlap (stepProfile n A) x ≤ (M : ℝ) / n`.
 
 Hence ANY continuous lower bound `c ≤ Ω` immediately implies `c * n ≤ max_d discreteOverlap A d`
-for EVERY finite `n ≥ 1`!
+for EVERY finite `n ≥ 1` inside Lean 4 (recovering Haugland 1996, Lemma 1 without external axioms).
 -/
 
 namespace Erdos36

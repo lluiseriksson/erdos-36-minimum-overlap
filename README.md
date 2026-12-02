@@ -6,11 +6,11 @@ End-to-end **Lean 4 (v4.31.0) + Mathlib** formalization and zero-float, zero-$\p
 
 $$\mu \ge \frac{761}{2000} = \mathbf{0.3805},$$
 
-and for **every finite $n \ge 1$** and **every balanced subset $A \subseteq \{0, 1, \dots, 2n-1\}$ with $|A| = n$**:
+and, via our Lean 4 formalization of **Lemma 1 of Haugland (1996)** (*J. Number Theory* 58, 71–78) in `DiscreteToContinuous.lean`, for **every finite $n \ge 1$** and **every balanced subset $A \subseteq \{0, 1, \dots, 2n-1\}$ with $|A| = n$**:
 
 $$2000 \cdot \max_{d \in \mathbb{Z}} \bigl|\{(a,b) \in A \times A^c : b - a = d\}\bigr| \ge 761 \cdot n.$$
 
-## Mathematical Significance
+## Mathematical Scope & Comparison
 
 | Year | Author(s) | Lower Bound on $\mu$ | Method | End-to-End Lean 4 + Mathlib? |
 | :--- | :--- | :--- | :--- | :--- |
@@ -18,10 +18,11 @@ $$2000 \cdot \max_{d \in \mathbb{Z}} \bigl|\{(a,b) \in A \times A^c : b - a = d\
 | 1959 | Moser | $\sqrt{4-\sqrt{15}} \approx 0.356394$ | Bathtub variance | — |
 | 2023 | E. P. White (*Acta Arith.* 208) | $0.379005$ | 20,000 $m\pi/2$ modes + CPLEX | No |
 | 2026 | W. Kirschenman (`Kir2026b`, Nov 2026) | $19/50 = 0.3800^*$ | 28 boxes ($N=96, K=14$) | Yes (Lean 4.33.1) |
-| **2026** | **L. Eriksson (this work)** | **$761/2000 = 0.3805$** | **5 boxes, $\le 8$ resonant modes** | **Yes (Lean 4.31.0, new Lean record)** |
+| **2026** | **L. Eriksson (this work)** | **$761/2000 = 0.3805$** | **5 boxes, $\le 8$ resonant modes** | **Yes (Lean 4.31.0, Lean record)** |
+| 2026 | L. Price (GPT Pro, Jun 2026, [Erdős #36 forum](https://www.erdosproblems.com/forum/thread/36#post-7260)) | $0.38055470^*$ | 172 mean bins, Arb / `python-flint` | No (Python/Arb) |
 | 2026 | Kirschenman / Sonny / Samar (Nov 2026) | $0.38059^*$ – $0.380635^*$ | Arb / 17-leaf $n=500$ Bessel SDP | No (Python/Arb/algebraic-only) |
 
-This surpasses the peer-reviewed literature record (White 2023, $0.379005$) by $+0.001495$ and establishes a **new record for complete end-to-end Lean 4 + Mathlib formalization** of Erdős #36, improving Kirschenman's $0.3800$ Lean 4 proof by $+0.0005$ while using **$5.6\times$ fewer boxes** (5 intervals vs. 28 boxes) and **zero floats, zero $\pi$, zero `native_decide`**.
+We do **not** claim $0.3805$ as the highest numerical lower bound overall (stronger unformalized Python/Arb/SDP certificates reach $0.38055470^*$–$0.380635^*$). Rather, this work surpasses the peer-reviewed literature record (White 2023, $0.379005$) by $+0.001495$ and establishes a **new record for complete end-to-end Lean 4 + Mathlib formalization** of Erdős #36, improving Kirschenman's $0.3800$ Lean 4 proof by $+0.0005$ while using **$5.6\times$ fewer boxes** (5 intervals vs. 28 boxes) and **zero floats, zero $\pi$, zero `native_decide`**.
 
 ## Key Structural Breakthroughs
 
@@ -33,8 +34,8 @@ This surpasses the peer-reviewed literature record (White 2023, $0.379005$) by $
 ## Formal Verification & Axiom Audit
 
 All headline theorems live in `Erdos36/Main.lean`:
-- `Erdos36.erdos_36_continuous_world_record`: proves `(761 : ℝ) / 2000 ≤ Ω` for every measurable profile `ValidProfile f` on `[-1, 1]`.
-- `Erdos36.erdos_36_discrete_world_record`: proves `761 * n ≤ 2000 * M` for every finite `n ≥ 1` and balanced `A ⊆ Fin (2 * n)`.
+- `Erdos36.erdos_36_continuous_lower_bound`: proves `(761 : ℝ) / 2000 ≤ Ω` for every measurable profile `ValidProfile f` on `[-1, 1]`.
+- `Erdos36.erdos_36_discrete_lower_bound`: proves `761 * n ≤ 2000 * M` for every finite `n ≥ 1` and balanced `A ⊆ Fin (2 * n)` (via our Lean 4 formalization of Haugland 1996, Lemma 1 in `DiscreteToContinuous.lean`).
 
 ### Reproducing Locally
 
@@ -62,7 +63,7 @@ python3 scripts/verify_certificates.py
 - `Erdos36/DiscreteToContinuous.lean`: Exact finite-$n$ step-function embedding `stepProfile n A` and piecewise-linear interpolation upper bound.
 - `Erdos36/ContinuousDual.lean`: Continuous primal-box dual Lagrangian, exact derivatives, curvature bounds, and master duality inequality.
 - `Erdos36/Cert0*.lean` .. `Erdos36/Cert4.lean`: The 5 certified intervals covering $E(M_f) \in [0, 9/20]$.
-- `Erdos36/Main.lean`: Assembly of `erdos_36_continuous_world_record` and `erdos_36_discrete_world_record`.
+- `Erdos36/Main.lean`: Assembly of `erdos_36_continuous_lower_bound` and `erdos_36_discrete_lower_bound`.
 
 ## Author & License
 
