@@ -1,0 +1,74 @@
+name: Lean 4 Formal Verification (Erdős #36 Minimum Overlap)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install elan & Lean v4.31.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Verify Lean toolchain
+        run: lean --version
+
+      - name: Fetch prebuilt Mathlib oleans
+        run: lake exe cache get
+
+      - name: Verify zero sorry / admit / native_decide / custom axioms
+        run: |
+          python3 -c '
+          import pathlib, re, sys
+          pat = re.compile(r"\b(sorry|admit|native_decide|axiom)\b")
+          bad = []
+          for p in sorted(list(pathlib.Path("Erdos36").glob("*.lean")) + [pathlib.Path("Erdos36.lean")]):
+              txt = re.sub(r"/-.*?-/", "", p.read_text(encoding="utf-8"), flags=re.S)
+              for i, line in enumerate(txt.splitlines(), 1):
+                  code = line.split("--", 1)[0]
+                  if pat.search(code):
+                      bad.append(f"{p}:{i}: {line}")
+          if bad:
+              print("\n".join(bad))
+              sys.exit(1)
+          print("OK: zero sorry / admit / native_decide / custom axioms in code.")
+          '
+
+      - name: Build full Lean 4 proof (all 5 boxes + Moser tail + discrete-to-continuous bridge)
+        run: |
+          for mod in \
+            Erdos36.TrigCore Erdos36.CertCore \
+            Erdos36.Cert4 Erdos36.Cert3 Erdos36.Cert2 \
+            Erdos36.Cert1Data Erdos36.Cert1M0 Erdos36.Cert1M1 Erdos36.Cert1F0 Erdos36.Cert1F1 \
+            Erdos36.Cert0Data Erdos36.Cert0M0 Erdos36.Cert0M1 Erdos36.Cert0M2 Erdos36.Cert0M3 \
+            Erdos36.Cert0M4 Erdos36.Cert0M5 Erdos36.Cert0M6 Erdos36.Cert0M7 \
+            Erdos36.Cert0F0 Erdos36.Cert0F1 Erdos36.Cert0F2 Erdos36.Cert0F3 Erdos36.Cert0F4 Erdos36.Cert0F5 \
+            Erdos36.TrigEnclosure Erdos36.ContinuousDual Erdos36.CertChecker \
+            Erdos36.MoserVariance Erdos36.DiscreteToContinuous \
+            Erdos36.Cert1 Erdos36.Cert0 Erdos36.Main Erdos36; do
+            echo "=== Building $mod ==="
+            lake build "$mod"
+          done
+
+      - name: Audit axioms of headline theorems
+        run: |
+          OUT=$(lake env lean CheckAxioms.lean)
+          echo "$OUT"
+          echo "$OUT" | grep -q "Erdos36.erdos_36_continuous_world_record"
+          echo "$OUT" | grep -q "Erdos36.erdos_36_discrete_world_record"
+          echo "$OUT" | grep -q "propext, Classical.choice, Quot.sound"
+          ! echo "$OUT" | grep -qE "sorryAx|Lean.ofReduceBool|Lean.trustCompiler"
+
+      - name: Run standalone zero-dependency exact-integer Python verifier
+        run: python3 scripts/verify_certificates.py

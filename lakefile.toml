@@ -1,0 +1,17 @@
+name = "Erdos36"
+version = "0.1.0"
+keywords = ["math", "combinatorics", "number-theory", "minimum-overlap", "erdos-36"]
+defaultTargets = ["Erdos36"]
+
+[leanOptions]
+pp.unicode.fun = true
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.31.0"
+
+[[lean_lib]]
+name = "Erdos36"

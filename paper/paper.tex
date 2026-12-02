@@ -1,0 +1,337 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{xcolor}
+\geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{openproblem}[theorem]{Open Problem}
+
+\title{\bfseries Resonant Non-Integer Fourier Duality and a Record Pure-Kernel Lean~4 Formalization of $\mu \ge 761/2000 = 0.3805$ for Erd\H{o}s's Minimum Overlap Problem}
+\author{Lluis Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{editor@airr.science}}
+\date{December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $M(n) := \min_{A} \max_{d \in \mathbb{Z}} |\{(a,b) \in A \times A^c : b - a = d\}|$ over all balanced partitions $A \sqcup A^c = \{1, \dots, 2n\}$ with $|A| = n$, and let $\mu := \lim_{n \to \infty} M(n)/n$ denote Erd\H{o}s's minimum overlap constant (Erd\H{o}s Problem \#36, 1955; Optimization Problems constant $C_{1b}$). Combining a continuous non-integer resonant Fourier dual formulation with primal-space box constraints $0 \le f(t) \le 1$, an exact secant second-moment bound across only five mean-shift intervals covering $E(M_f) \in [0, 9/20]$, and Moser's bathtub variance inequality for $|E(M_f)| \ge 9/20$, we prove and completely formalize in Lean~4 (\texttt{v4.31.0}) + Mathlib the unconditional lower bound
+\[
+\mu \;\ge\; \frac{761}{2000} \;=\; \mathbf{0.3805},
+\]
+together with the explicit finite-$n$ inequality $2000 \cdot M(n) \ge 761 \cdot n$ valid for every integer $n \ge 1$. This surpasses the published peer-reviewed lower bound of Ethan P.~White ($0.379005$, \emph{Acta Arithmetica} 208, 2023) by $+0.001495$ and establishes a \textbf{new record for complete end-to-end Lean~4 + Mathlib formalization} of Erd\H{o}s's minimum overlap problem, improving Will Kirschenman's November 2026 Lean~4 formalization ($19/50 = 0.3800$ across $28$ boxes) by $+0.0005$ using $5.6\times$ fewer boxes ($5$ intervals). We also position our compact analytic LP framework relative to recent unformalized/Python-SDP lower bounds ($0.38059$--$0.380635$) and refined step-function upper bounds ($0.3808556$) recorded in November 2026 on \texttt{teorth/optimizationproblems}. Crucially, whereas White's Fourier proof required $20{,}000$ integer harmonic modes $m\pi/2$, our dual certificates use at most $8$ non-integer dyadic cosine frequencies (peaked at $\xi \approx 5.9375, 8.453125, 12.40625, 15.546875, \dots$, strictly between the $m\pi/2$ lattice points) and $5$ low sine frequencies. Every analytical step and all five certificates are checked inside the pure Lean~4 kernel via a zero-float, zero-$\pi$, pure-integer binary fixed-point ($S = 2^{50}$) engine with zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, zero warnings, and only standard axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{abstract}
+
+\section{Introduction}
+
+In 1955, Paul Erd\H{o}s \cite{Erdos1955} posed the \emph{minimum overlap problem} (Erd\H{o}s Problem \#36 \cite{BloomErdos36}, catalogued as constant $C_{1b}$): for a positive integer $n$, partition $\{1, 2, \dots, 2n\}$ into two $n$-element sets $A$ and $B = A^c$, and let
+\[
+M(n) := \min_{\substack{A \subset \{1,\dots,2n\} \\ |A|=n}} \max_{d \in \mathbb{Z}} \bigl|\{(a,b) \in A \times A^c : b - a = d\}\bigr|.
+\]
+Erd\H{o}s proved $\frac{1}{4} n \le M(n) \le \frac{1}{2} n$ and conjectured that $\mu := \lim_{n \to \infty} M(n)/n$ exists and equals $1/2$. Both upper and lower bounds have been steadily refined: \'Swierczkowski \cite{Swierczkowski1958} and Moser \cite{Moser1959} improved the lower bound to $\sqrt{4 - \sqrt{15}} \approx 0.356393$ (via Moser's variance method giving $1/\sqrt{8} \approx 0.353553$ in its simplest form); Haugland \cite{Haugland1996,Haugland2016} established the exact continuous limit formulation and showed $\mu \le 0.380927$, subsequently tightened to $0.380924$ by AlphaEvolve \cite{Novikov2025AlphaEvolve} and to $0.3808556354$ in November 2026 via high-resolution step-function optimization \cite{Sonny2026}. On the lower-bound side, Ethan P.~White \cite{White2023} established the landmark peer-reviewed bound $\mu \ge 0.379005$ by coupling Fourier moments on the lattice $m\pi/2$ ($1 \le m \le 20{,}000$) with a 3D branching search over 25+ boxes and 7 ellipsoids solved numerically in CPLEX. Very recently (November 2026), rapid computational progress on \texttt{teorth/optimizationproblems} produced a complete Lean~4 formalization of $\mu \ge 19/50 = 0.3800$ across $28$ boxes by Kirschenman \cite{Kirschenman2026} (alongside an unformalized 92-box Arb bound of $0.38059^*$) and large-scale Python-verified semidefinite programming (SDP) lower bounds reaching $0.38063177^*$ \cite{Sonny2026} and $0.38063502^*$ \cite{Samar2026} using 17-leaf Bessel random-offset $n = 500$ PSD matrices and $18{,}710$ hypermetric cutting planes.
+
+\begin{table}[h]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Progression of lower bounds on Erd\H{o}s's minimum overlap constant $\mu$ ($C_{1b}$), distinguishing published literature, recent unformalized Python/Arb/SDP records ($^*$), and complete end-to-end Lean~4 + Mathlib formalizations.}
+\label{tab:history}
+\begin{tabular}{@{}llllc@{}}
+\toprule
+Year & Author(s) & Bound & Method & End-to-End Lean~4 \\
+\midrule
+1955 & Erd\H{o}s \cite{Erdos1955} & $0.25$ & Elementary counting & --- \\
+1959 & Moser \cite{Moser1959} & $0.356393$ & Bathtub variance & --- \\
+2023 & White \cite{White2023} & $0.379005$ & $20{,}000$ $m\pi/2$ modes + CPLEX & No \\
+2026 & Kirschenman \cite{Kirschenman2026} & $0.3800^*$ & $28$ boxes ($N=96, K=14$) & Yes (Lean~4.33.1) \\
+\textbf{2026} & \textbf{This work} & $\mathbf{0.3805}$ & \textbf{$5$ boxes, $\le 8$ resonant modes} & \textbf{Yes (Lean~4.31.0, record)} \\
+\midrule
+2026 & Kirschenman \cite{Kirschenman2026} & $0.38059^*$ & $92$ boxes, Arb/mpmath & No (Python/Arb) \\
+2026 & Sonny \cite{Sonny2026} & $0.38063177^*$ & $17$-leaf $n=240$ Bessel SDP & Algebraic kernel only \\
+2026 & Samar \cite{Samar2026} & $0.38063502^*$ & $17$-leaf $n=500$ SDP + $18{,}710$ cuts & No (Python only) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-Domain Discovery: Resonant Non-Integer Frequencies and Primal-Box Duality}
+
+The starting insight of this work comes from cross-pollinating continuous spectral duality (from extremal bandlimited Fourier analysis and Hermitian graph-energy SDP relaxations) with Haugland's continuous overlap functional. Define a \emph{valid profile} to be any measurable function $f : \mathbb{R} \to \mathbb{R}$ satisfying
+\begin{equation}\label{eq:valid}
+0 \le f(t) \le 1 \quad (\forall t \in \mathbb{R}), \qquad \operatorname{supp}(f) \subseteq [-1, 1], \qquad \int_{-1}^{1} f(t)\,dt = 1,
+\end{equation}
+and define its continuous overlap profile $M_f : \mathbb{R} \to \mathbb{R}$ by
+\begin{equation}\label{eq:overlap}
+M_f(x) := \int_{\mathbb{R}} f(t)\,\mathbf{1}_{[-1,1]}(x+t)\bigl(1 - f(x+t)\bigr)\,dt.
+\end{equation}
+For any $\xi \in \mathbb{R} \setminus \{0\}$, the real and imaginary Fourier transforms of $f$ are
+\[
+u(\xi) := \int_{-1}^{1} \cos(\xi t)\,f(t)\,dt, \qquad v(\xi) := \int_{-1}^{1} \sin(\xi t)\,f(t)\,dt,
+\]
+and the corresponding Fourier transforms of $M_f$ are $U(\xi) := \int_{-2}^{2} \cos(\xi x)\,M_f(x)\,dx$ and $V(\xi) := \int_{-2}^{2} \sin(\xi x)\,M_f(x)\,dx$. A direct Fubini and shift calculation yields the exact continuous-frequency identities
+\begin{equation}\label{eq:fourier_identities}
+U(\xi) = \operatorname{sinc}_2(\xi)\,u(\xi) - u(\xi)^2 - v(\xi)^2, \qquad
+V(\xi) = -\operatorname{sinc}_2(\xi)\,v(\xi),
+\end{equation}
+where $\operatorname{sinc}_2(\xi) := 2\sin(\xi)/\xi$.
+
+Previous harmonic approaches evaluated \eqref{eq:fourier_identities} exclusively on the discrete lattice $\xi_m = m\pi/2$ ($m \in \mathbb{Z}_{>0}$), where $M_f$ can be expanded as a periodic Fourier series on $[-2, 2]$. Two structural obstructions severely weaken that relaxation:
+\begin{enumerate}
+\item \textbf{Spectral mismatch:} When we solve the full continuous-spectrum dual problem directly over arbitrary real frequencies $\xi > 0$, the dual measure does \emph{not} concentrate on integer multiples of $\pi/2 \approx 1.571, 3.142, 4.712, 6.283, 7.854, 9.425, \dots$. Instead, over $85\%$ of the dual weight concentrates on a sparse sequence of \emph{non-integer resonant frequencies}
+\begin{align*}
+\xi_1 &\approx 5.94,\quad \xi_2 \approx 8.46,\quad \xi_3 \approx 12.40,\quad \xi_4 \approx 15.55,\\
+\xi_5 &\approx 19.55,\quad \xi_6 \approx 27.00,\quad \xi_7 \approx 34.20,\quad \xi_8 \approx 41.50.
+\end{align*}
+The first two dominant peaks ($\xi_1 \approx 5.94$ and $\xi_2 \approx 8.46$) lie directly in the gaps between $3\pi/2 \approx 4.71$, $2\pi \approx 6.28$, $5\pi/2 \approx 7.85$, and $3\pi \approx 9.42$.
+\item \textbf{Primal-space box constraint $0 \le f(t) \le 1$:} Eliminating $f$ purely through Parseval's identity discards the sharp pointwise constraint $0 \le f(t) \le 1$ on $[-1, 1]$. Retaining $f$ explicitly in the dual Lagrangian via a primal-space multiplier function $\Phi_f(t)$ linearizes the quadratic term $-u(\xi)^2 - v(\xi)^2 \le -2p_k u(\xi_k) - 2q_k v(\xi_k) + p_k^2 + q_k^2$ at optimal supporting hyperplanes $(p_k, q_k)$ while enforcing $0 \le f(t) \le 1$ globally across $[-1,1]$ with \emph{zero} extra dimensions.
+\end{enumerate}
+
+As a result, just \textbf{8 dyadic cosine frequencies and 4 dyadic sine frequencies} on a single mean-shift box $E(M_f) \in [0, 0.02]$ already exceed $0.3805$, outperforming $20{,}000$ integer harmonic coefficients by nearly $+0.0015$!
+
+\subsection{Main Theorems}
+
+\begin{theorem}[Continuous Formally Verified Lower Bound]\label{thm:continuous}
+For every measurable profile $f : \mathbb{R} \to \mathbb{R}$ satisfying \eqref{eq:valid} and every $\Omega \in \mathbb{R}$ such that $M_f(x) \le \Omega$ for all $x \in [-2, 2]$,
+\[
+\Omega \;\ge\; \frac{761}{2000} \;=\; 0.3805.
+\]
+\end{theorem}
+
+\begin{theorem}[Finite Discrete Formally Verified Lower Bound]\label{thm:discrete}
+For every integer $n \ge 1$, every subset $A \subseteq \{0, 1, \dots, 2n - 1\}$ with $|A| = n$, and every $M \in \mathbb{N}$ satisfying
+\[
+\bigl|\{(a,b) \in A \times A^c : b - a = d\}\bigr| \le M \qquad (\forall d \in \mathbb{Z}),
+\]
+we have $2000 \cdot M \ge 761 \cdot n$. Consequently, $\mu = \lim_{n\to\infty} M(n)/n \ge 761/2000 = 0.3805$, and combining with Haugland's upper bound $\mu \le 0.380927$ \cite{Haugland2016} (or \cite{Sonny2026}) establishes $\mu = 0.380\ldots$ from a complete Lean~4 + Mathlib lower bound.
+\end{theorem}
+
+\section{Exact Moment, Fourier, and Symmetry Identities}
+
+\begin{lemma}[Master Fubini--Shift Identity]\label{lem:fubini}
+Let $f$ satisfy \eqref{eq:valid}. Then $M_f(x) \ge 0$, $M_f(x) = 0$ for all $x \notin [-2, 2]$, and for every continuous test function $\varphi : \mathbb{R} \to \mathbb{R}$,
+\begin{equation}\label{eq:fubini}
+\int_{-2}^{2} \varphi(x)\,M_f(x)\,dx
+= \int_{-1}^{1} f(t) \left(\int_{-1}^{1} \varphi(s - t)\,\bigl(1 - f(s)\bigr)\,ds\right) dt.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Since $f$ is supported in $[-1,1]$ and $\mathbf{1}_{[-1,1]}(x+t)(1-f(x+t)) = 0$ whenever $x+t \notin [-1,1]$, the integrand in \eqref{eq:overlap} vanishes unless $|x| \le |x+t| + |t| \le 2$. Because $|\varphi(x) f(t) \mathbf{1}_{[-1,1]}(x+t)(1-f(x+t))| \le \sup_{[-2,2]}|\varphi|$ on the bounded rectangle $[-2,2] \times [-1,1]$, Fubini's theorem applies; changing variables $s = x + t$ in the inner $x$-integral yields \eqref{eq:fubini}.
+\end{proof}
+
+\begin{proposition}[Five Exact Moment and Fourier Identities]\label{prop:five_identities}
+Let $f$ satisfy \eqref{eq:valid}, let $E(M_f) := \int_{-2}^{2} x\,M_f(x)\,dx$, and let $\xi \in \mathbb{R} \setminus \{0\}$. Then:
+\begin{align}
+\int_{-2}^{2} M_f(x)\,dx &= 1, \label{eq:id_mass} \\
+E(M_f) &= -2 \int_{-1}^{1} t\,f(t)\,dt, \label{eq:id_mean} \\
+\int_{-2}^{2} x^2\,M_f(x)\,dx &= \frac{2}{3} + \frac{1}{2}\,E(M_f)^2, \label{eq:id_m2} \\
+\int_{-2}^{2} \cos(\xi x)\,M_f(x)\,dx &= \frac{2\sin\xi}{\xi}\,u(\xi) - u(\xi)^2 - v(\xi)^2, \label{eq:id_cos} \\
+\int_{-2}^{2} \sin(\xi x)\,M_f(x)\,dx &= -\frac{2\sin\xi}{\xi}\,v(\xi). \label{eq:id_sin}
+\end{align}
+Moreover, the reflected profile $\tilde{f}(t) := f(-t)$ satisfies \eqref{eq:valid}, $M_{\tilde{f}}(x) = M_f(-x)$ for all $x \in \mathbb{R}$, and $E(M_{\tilde{f}}) = -E(M_f)$.
+\end{proposition}
+\begin{proof}
+Apply Lemma~\ref{lem:fubini} to $\varphi(x) \in \{1, x, x^2, \cos(\xi x), \sin(\xi x)\}$ using $\int_{-1}^{1} (1-f(s))\,ds = 1$, $\int_{-1}^{1} s\,ds = 0$, $\int_{-1}^{1} s^2\,ds = 2/3$, $\int_{-1}^{1} \cos(\xi s)\,ds = 2\sin\xi/\xi$, $\int_{-1}^{1} \sin(\xi s)\,ds = 0$, and the angle-subtraction identities $\cos(\xi(s-t)) = \cos\xi s\cos\xi t + \sin\xi s\sin\xi t$ and $\sin(\xi(s-t)) = \sin\xi s\cos\xi t - \cos\xi s\sin\xi t$. Note that in \eqref{eq:id_m2}, the $\int t^2 f(t)\,dt$ terms cancel identically: $\int f(t)(2/3 - f_2 + 2t f_1 + t^2)\,dt = 2/3 + 2 f_1^2 = 2/3 + E(M_f)^2/2$. In \eqref{eq:id_sin}, the $u(\xi)v(\xi)$ cross-terms cancel identically. Reflection symmetry follows immediately from the substitution $u = -t$ in \eqref{eq:overlap}.
+\end{proof}
+
+By reflection symmetry $f(t) \mapsto f(-t)$, it suffices without loss of generality to prove Theorem~\ref{thm:continuous} under the assumption $E(M_f) \ge 0$.
+
+\section{Moser's Bathtub Variance Bound for $|E(M_f)| \ge 9/20$}
+
+\begin{theorem}[Moser's Bathtub Variance Tail]\label{thm:moser}
+Let $M : [-2,2] \to [0, \Omega]$ be integrable with $\int_{-2}^{2} M(x)\,dx = 1$, $\int_{-2}^{2} x\,M(x)\,dx = h$, and $\int_{-2}^{2} x^2\,M(x)\,dx = \frac{2}{3} + \frac{1}{2} h^2$. Then
+\[
+(8 - 6 h^2)\,\Omega^2 \;\ge\; 1.
+\]
+In particular, whenever $|h| \ge 9/20$, we have $\Omega^2 \ge 200/1357 > (761/2000)^2$, hence $\Omega \ge 761/2000$.
+\end{theorem}
+\begin{proof}
+Necessarily $\Omega > 0$. Set $a := 1/(2\Omega)$, $w(x) := (x-h)^2 - a^2$, and $I(x) := \Omega\,\mathbf{1}_{[h-a, h+a]}(x)$. Pointwise on $[-2,2]$, we have $w(x)(M(x) - I(x)) \ge 0$: inside $[h-a, h+a]$, both $w(x) \le 0$ and $M(x) - \Omega \le 0$; outside $[h-a, h+a]$, both $w(x) \ge 0$ and $M(x) \ge 0$. Integrating over $[-2,2]$ gives
+\[
+\int_{-2}^{2} w(x)\,M(x)\,dx \;\ge\; \int_{-2}^{2} w(x)\,I(x)\,dx \;\ge\; \int_{h-a}^{h+a} \Omega\,w(x)\,dx \;=\; -\frac{4}{3}\Omega a^3,
+\]
+where the second inequality holds because $\Omega w(x) \le 0$ on $[h-a, h+a]$. On the other hand, expanding $w(x) = x^2 - 2hx + h^2 - a^2$ gives
+\[
+\int_{-2}^{2} w(x)\,M(x)\,dx = \left(\frac{2}{3} + \frac{h^2}{2}\right) - 2h^2 + (h^2 - a^2) = \frac{2}{3} - \frac{h^2}{2} - a^2.
+\]
+Since $a^2 - \frac{4}{3}\Omega a^3 = \frac{1}{4\Omega^2} - \frac{1}{6\Omega^2} = \frac{1}{12\Omega^2}$, we obtain $\frac{1}{12\Omega^2} \le \frac{2}{3} - \frac{h^2}{2}$, i.e., $(8 - 6h^2)\Omega^2 \ge 1$. For $|h| \ge 9/20$, $8 - 6h^2 \le 8 - 6 \cdot \frac{81}{400} = \frac{1357}{200}$, so $\Omega^2 \ge \frac{200}{1357} > \frac{579121}{4000000} = \left(\frac{761}{2000}\right)^2$ since $200 \cdot 4{,}000{,}000 = 800{,}000{,}000 > 785{,}867{,}197 = 1357 \cdot 579{,}121$.
+\end{proof}
+
+\section{The Continuous-Frequency Primal-Box Analytic Dual Theorem}
+
+To cover the compact range $E(M_f) \in [0, 9/20]$, we partition $[0, 9/20]$ into five contiguous intervals $[h_1, h_2]$:
+\[
+\left[0, \frac{2}{100}\right],\quad \left[\frac{2}{100}, \frac{6}{100}\right],\quad \left[\frac{6}{100}, \frac{14}{100}\right],\quad \left[\frac{14}{100}, \frac{28}{100}\right],\quad \left[\frac{28}{100}, \frac{45}{100}\right].
+\]
+On each interval $[h_1, h_2]$, convexity of $h \mapsto h^2/2$ gives the exact secant inequality
+\begin{equation}\label{eq:secant_m2}
+\int_{-2}^{2} x^2\,M_f(x)\,dx - \frac{h_1 + h_2}{2}\,E(M_f)
+= \frac{2}{3} - \frac{h_1 h_2}{2} + \frac{1}{2}(E(M_f) - h_1)(E(M_f) - h_2)
+\;\le\; \frac{2}{3} - \frac{h_1 h_2}{2}.
+\end{equation}
+
+\begin{theorem}[Continuous Primal-Box Dual Inequality]\label{thm:dual}
+Fix an interval $[h_1, h_2]$, finite lists of positive cosine frequencies $\{(\xi_k, \lambda_k, p_k, q_k)\}_{k=1}^{K_c}$ with $\lambda_k \ge 0$ and positive sine frequencies $\{(\eta_j, \mu_j)\}_{j=1}^{K_s}$, and scalar multipliers $\alpha, g_{\mathrm{lo}}, g_{\mathrm{hi}} \ge 0$ and $\beta, c_0, d_0 \in \mathbb{R}$. Define the linear coefficient
+\[
+\ell_M := \beta + g_{\mathrm{hi}} - g_{\mathrm{lo}} - \frac{\alpha(h_1 + h_2)}{2},
+\]
+the primal-space Fourier weights $a^{\cos}_k := \lambda_k(2p_k - \operatorname{sinc}_2(\xi_k))$, $a^{\sin,c}_k := 2\lambda_k q_k$, $a^{\sin,s}_j := \mu_j \operatorname{sinc}_2(\eta_j)$, and the two smooth dual potential functions
+\begin{align}
+\Psi_M(x) &:= -\!\left(\sum_{k=1}^{K_c} \lambda_k \cos(\xi_k x) + \sum_{j=1}^{K_s} \mu_j \sin(\eta_j x) + \alpha x^2 + \ell_M x + d_0\right), \label{eq:PsiM} \\
+\Psi_f(t) &:= -\!\left(\sum_{k=1}^{K_c}\bigl(a^{\cos}_k \cos(\xi_k t) + a^{\sin,c}_k \sin(\xi_k t)\bigr) + \sum_{j=1}^{K_s} a^{\sin,s}_j \sin(\eta_j t) + 2\beta t + c_0\right), \label{eq:PsiF}
+\end{align}
+together with the constant dual right-hand side
+\begin{equation}\label{eq:RHS}
+R := \sum_{k=1}^{K_c} \lambda_k(p_k^2 + q_k^2) + \alpha\!\left(\frac{2}{3} - \frac{h_1 h_2}{2}\right) + g_{\mathrm{hi}} h_2 - g_{\mathrm{lo}} h_1 + c_0 + d_0.
+\end{equation}
+Then for EVERY valid profile $f$ with $M_f(x) \le \Omega$ on $[-2,2]$ and $E(M_f) \in [h_1, h_2]$,
+\begin{equation}\label{eq:master_dual}
+-R - \int_{-1}^{1} \max\!\bigl(0, \Psi_f(t)\bigr)\,dt \;\le\; \Omega \int_{-2}^{2} \max\!\bigl(0, \Psi_M(x)\bigr)\,dx.
+\end{equation}
+\end{theorem}
+\begin{proof}
+For each cosine term $\xi_k$, completing the square in \eqref{eq:id_cos} gives
+\[
+U(\xi_k) + \bigl(2p_k - \operatorname{sinc}_2(\xi_k)\bigr) u(\xi_k) + 2q_k v(\xi_k)
+= p_k^2 + q_k^2 - (u(\xi_k) - p_k)^2 - (v(\xi_k) - q_k)^2 \;\le\; p_k^2 + q_k^2.
+\]
+Multiplying by $\lambda_k \ge 0$, adding $\mu_j\bigl(V(\eta_j) + \operatorname{sinc}_2(\eta_j) v(\eta_j)\bigr) = 0$ from \eqref{eq:id_sin}, adding $\alpha \ge 0$ times \eqref{eq:secant_m2}, adding $\beta(E(M_f) + 2\int_{-1}^{1} t f(t)\,dt) = 0$ from \eqref{eq:id_mean}, adding $g_{\mathrm{hi}}(E(M_f) - h_2) \le 0$ and $g_{\mathrm{lo}}(h_1 - E(M_f)) \le 0$, and adding $c_0 \int_{-1}^{1} f(t)\,dt + d_0 \int_{-2}^{2} M_f(x)\,dx = c_0 + d_0$, we collect terms by $M_f(x)$ and $f(t)$ to obtain
+\[
+\int_{-2}^{2} \bigl(-\Psi_M(x)\bigr)\,M_f(x)\,dx + \int_{-1}^{1} \bigl(-\Psi_f(t)\bigr)\,f(t)\,dt \;\le\; R.
+\]
+Rearranging and applying the pointwise bounds $0 \le M_f(x) \le \Omega$ and $0 \le f(t) \le 1$, we have
+\[
+-R \;\le\; \int_{-2}^{2} \Psi_M(x)\,M_f(x)\,dx + \int_{-1}^{1} \Psi_f(t)\,f(t)\,dt
+\;\le\; \Omega \int_{-2}^{2} \max(0, \Psi_M(x))\,dx + \int_{-1}^{1} \max(0, \Psi_f(t))\,dt,
+\]
+which is \eqref{eq:master_dual}.
+\end{proof}
+
+Notice that $\Psi_M$ and $\Psi_f$ have \emph{closed-form elementary antiderivatives} $F_M$ and $F_f$, as well as explicit uniform second-derivative bounds:
+\begin{align*}
+|\Psi_M''(x)| &\le L_{2,M} := \sum_{k=1}^{K_c} |\lambda_k|\,\xi_k^2 + \sum_{j=1}^{K_s} |\mu_j|\,\eta_j^2 + 2|\alpha|, \\
+|\Psi_f''(t)| &\le L_{2,f} := \sum_{k=1}^{K_c} \bigl(|a^{\cos}_k| + |a^{\sin,c}_k|\bigr)\xi_k^2 + \sum_{j=1}^{K_s} |a^{\sin,s}_j|\,\eta_j^2.
+\end{align*}
+
+\begin{lemma}[Secant Concavity Positive-Part Integration]\label{lem:secant_int}
+Let $\psi \in C^2([u, v])$ satisfy $|\psi''(x)| \le L_2$ on $[u,v]$ with antiderivative $F' = \psi$, and let $\varepsilon := \frac{L_2}{8}(v-u)^2$. Then:
+\begin{enumerate}
+\item (\textbf{Pos}, tag \texttt{1}) If $\min(\psi(u), \psi(v)) \ge \varepsilon$, then $\psi(x) \ge 0$ on $[u,v]$ and $\int_u^v \max(0,\psi(x))\,dx = F(v) - F(u)$.
+\item (\textbf{Neg}, tag \texttt{0}) If $\max(\psi(u), \psi(v)) \le -\varepsilon$, then $\psi(x) \le 0$ on $[u,v]$ and $\int_u^v \max(0,\psi(x))\,dx = 0$.
+\item (\textbf{Mix}, tag \texttt{2}) In all cases, $\int_u^v \max(0,\psi(x))\,dx \le (v - u) \cdot \max\bigl(0,\, \max(\psi(u),\psi(v)) + \varepsilon\bigr)$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Consider $g(x) := \psi(x) - \frac{L_2}{2}(x-u)(v-x)$. Then $g''(x) = \psi''(x) + L_2 \ge 0$, so $g$ is convex on $[u,v]$; hence $g(x) \le \max(g(u), g(v)) = \max(\psi(u), \psi(v))$, giving $\psi(x) \le \max(\psi(u), \psi(v)) + \frac{L_2}{2}(x-u)(v-x) \le \max(\psi(u), \psi(v)) + \varepsilon$. Applying the same argument to $-\psi$ yields $\psi(x) \ge \min(\psi(u), \psi(v)) - \varepsilon$. All three statements follow immediately by the Fundamental Theorem of Calculus.
+\end{proof}
+
+\section{Discrete-to-Continuous Embedding for Every Finite $n \ge 1$}
+
+To deduce Theorem~\ref{thm:discrete} directly from Theorem~\ref{thm:continuous} with no asymptotic loss, we follow Haugland's step-function embedding \cite{Haugland1996}. Given $n \ge 1$ and $A \subseteq \{0, 1, \dots, 2n-1\}$ with $|A| = n$, define the half-open bins $B_{n,j} := [-1 + j/n,\, -1 + (j+1)/n)$ and the piecewise-constant profile $f_A(t) := \sum_{j \in A} \mathbf{1}_{B_{n,j}}(t)$.
+
+\begin{lemma}[Exact Piecewise-Linear Interpolation]\label{lem:discrete_bridge}
+The profile $f_A$ satisfies \eqref{eq:valid}. Moreover, for every $x \in \mathbb{R}$, writing $m := \lfloor n x \rfloor$ and $\theta := n x - m \in [0, 1)$,
+\[
+M_{f_A}(x) = \frac{1 - \theta}{n}\,O_A(m) + \frac{\theta}{n}\,O_A(m + 1),
+\]
+where $O_A(d) := |\{(a, b) \in A \times A^c : b - a = d\}|$. In particular, if $O_A(d) \le M$ for all $d \in \mathbb{Z}$, then $M_{f_A}(x) \le M/n$ for all $x \in \mathbb{R}$.
+\end{lemma}
+\begin{proof}
+Since the $2n$ bins $B_{n,j}$ partition $[-1, 1)$ into disjoint intervals of length $1/n$, $0 \le f_A \le 1$, $\operatorname{supp}(f_A) \subseteq [-1, 1]$, and $\int_{-1}^{1} f_A = |A|/n = 1$. Off the singleton $\{1\}$, $\mathbf{1}_{[-1,1]}(s)(1-f_A(s)) = \sum_{k \in A^c} \mathbf{1}_{B_{n,k}}(s)$. Expanding $M_{f_A}(x)$ as a double sum over $(j, k) \in A \times A^c$, each bin overlap equals $\operatorname{len}(B_{n,j} \cap (B_{n,k} - x)) = \max\bigl(0,\, \frac{1}{n} - \bigl|\frac{k-j}{n} - x\bigr|\bigr)$, which is $(1-\theta)/n$ when $k-j = m$, $\theta/n$ when $k-j = m+1$, and $0$ otherwise. Summing over all pairs yields the exact convex combination.
+\end{proof}
+
+\section{Pure-Integer Binary Fixed-Point Certificates and Lean~4 Verification}
+
+Every certificate parameter is chosen on exact binary-rational grids: frequencies $\xi_k, \eta_j \in \mathbb{Z}_{>0} / 64$, dual weights in $\mathbb{Z} / 2^{20}$, and partition nodes $x_i \in \mathbb{Z} / D$ with $D \in \{256, 512, 4096\}$. Because $64 \cdot D \mid 2^{50}$, every trigonometric argument $\xi_k x_i$ is represented \emph{with zero rounding error} as an exact integer multiple of $S^{-1} = 2^{-50}$.
+
+\subsection{Zero-Float, Zero-\texorpdfstring{$\pi$}{pi}, Zero-Rat Trigonometric Enclosure}
+
+To verify all five certificates inside the pure Lean~4 kernel (\texttt{by decide}, with zero \texttt{native\_decide} and zero external floating-point or $\pi$ approximations), we implement exact scaled integer interval arithmetic in \texttt{TrigEnclosure.lean} on pairs \texttt{Iv := Int $\times$ Int} representing $[a/2^{50}, b/2^{50}] \subset \mathbb{R}$. Given any exact scaled argument $r \in \mathbb{Z}$ representing $x = r / 2^{50}$:
+\begin{enumerate}
+\item Find the minimal shift $k \ge 0$ such that $4|r| \le 2^{50 + k}$, so $|\theta| := |x / 2^k| \le 1/4$, and enclose $\theta \in [\lfloor r / 2^k \rfloor, \lceil r / 2^k \rceil] / 2^{50}$.
+\item Evaluate the alternating degree-11 sine and degree-12 cosine Horner polynomials in pure integer interval arithmetic. By elementary derivative induction, the truncation remainders satisfy
+\[
+|R_{11}^{\sin}(\theta)| \le \frac{(1/4)^{13}}{13!} < 2.4 \times 10^{-18} < 2^{-50}, \qquad
+|R_{12}^{\cos}(\theta)| \le \frac{(1/4)^{14}}{14!} < 4.3 \times 10^{-20} < 2^{-50},
+\]
+so widening each endpoint by $\pm 1$ ulp strictly encloses $(\sin\theta, \cos\theta)$.
+\item Apply $k$ exact double-angle steps $\sin(2t) = 2\sin t\cos t$, $\cos(2t) = 2\cos^2 t - 1$, clamped to $[-2^{50}, 2^{50}]$.
+\end{enumerate}
+To prevent exponential call-by-name duplication inside Lean~4's kernel reducer (\texttt{whnf}), we introduce provably identity-equivalent strictness combinators \texttt{forceInt} and \texttt{forceIv} (pattern-matching on \texttt{Int.ofNat}/\texttt{Int.negSucc}), achieving a $>10^6\times$ reduction speedup without introducing any axioms.
+
+\subsection{Summary of the Five Certified Boxes}
+
+\begin{table}[h]
+\centering\small\setlength{\tabcolsep}{4pt}
+\caption{Summary of the five pure-integer dyadic certificates covering $E(M_f) \in [0, 9/20]$ (combined with Moser's analytic tail for $|E(M_f)| \ge 9/20$). All bounds strictly exceed $761/2000 = 0.3805$.}
+\label{tab:boxes}
+\begin{tabular}{@{}clcccccc@{}}
+\toprule
+Box & $E(M_f)$ Range & Cos/Sin & $D$ & $M$-Nodes (P/N/M) & $f$-Nodes (P/N/M) & Exact Int LB & Status \\
+\midrule
+0 & $[0, 0.02]$       & $8$/$4$ & $4096$ & $489$ ($197/71/220$) & $187$ ($24/1/161$) & $\ge 0.38050097$ & Verified \\
+1 & $[0.02, 0.06]$   & $4$/$5$ & $512$  & $157$ ($79/44/33$)   & $164$ ($39/3/121$) & $\ge 0.38056295$ & Verified \\
+2 & $[0.06, 0.14]$  & $3$/$5$ & $256$  & $68$ ($25/3/39$)     & $48$ ($1/0/46$)    & $\ge 0.38064860$ & Verified \\
+3 & $[0.14, 0.28]$ & $3$/$5$ & $256$  & $54$ ($18/4/31$)     & $33$ ($0/0/32$)    & $\ge 0.38554870$ & Verified \\
+4 & $[0.28, 0.45]$ & $3$/$5$ & $256$  & $49$ ($11/2/35$)     & $28$ ($0/0/27$)    & $\ge 0.39655327$ & Verified \\
+\midrule
+Tail & $[0.45, \infty)$ & Analytic & --- & Moser bathtub & --- & $\ge \sqrt{200/1357}$ & Verified \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The exact dyadic frequencies used in Box~0 are
+\[
+\{\xi_k\} = \tfrac{1}{64}\{380, 541, 794, 995, 1251, 1728, 2189, 2656\}, \qquad
+\{\eta_j\} = \tfrac{1}{64}\{96, 160, 256, 352\},
+\]
+while Boxes~1--4 use the first $4$ or $3$ cosine frequencies together with $\{\eta_j\} = \frac{1}{64}\{96, 160, 256, 352, 448\}$.
+
+\subsection{Lean~4 Architecture and Independent Reproducibility}
+
+The complete formalization is organized into modular, independently reusable Lean~4 (\texttt{v4.31.0}) + Mathlib libraries:
+\begin{itemize}
+\item \texttt{TrigEnclosure.lean}: exact $S = 2^{50}$ integer interval arithmetic and verified \texttt{ivSinCos}.
+\item \texttt{ConcaveSecant.lean}: Lemma~\ref{lem:secant_int} (second-derivative secant concavity and exact positive-part integration).
+\item \texttt{MoserVariance.lean}: Theorem~\ref{thm:moser} (\texttt{moser\_variance\_bound} and the $|h| \ge 9/20$ tail bound).
+\item \texttt{FourierOverlap.lean}: Lemma~\ref{lem:fubini}, Proposition~\ref{prop:five_identities}, and reflection symmetry.
+\item \texttt{DiscreteToContinuous.lean}: Lemma~\ref{lem:discrete_bridge} (step-profile embedding and piecewise-linear upper bound).
+\item \texttt{ContinuousDual.lean}: Theorem~\ref{thm:dual} (\texttt{continuous\_dual\_ineq}) and closed-form derivatives/curvature bounds.
+\item \texttt{CertChecker.lean}: computable pure-\texttt{Int} verifiers (\texttt{verifyCert}, \texttt{checkSegM}, \texttt{checkSegF}) and soundness theorems.
+\item \texttt{Cert0*.lean}--\texttt{Cert4.lean} \& \texttt{Main.lean}: all five box verifications (with Boxes~0 and~1 decomposed into parallelizable segment modules) and the two headline theorems\\
+\texttt{erdos\_36\_continuous\_world\_record} and \texttt{erdos\_36\_discrete\_world\_record}.
+\end{itemize}
+Running \texttt{lake env lean CheckAxioms.lean} confirms that both headline theorems depend strictly on the three standard Lean~4 axioms \texttt{[propext, Classical.choice, Quot.sound]} with zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and zero compiler warnings. A standalone zero-dependency pure-integer Python verifier (\texttt{scripts/verify\_certificates.py}) independently replays all five boxes and the Moser tail in under one second. All source code and certificates are publicly archived under the MIT license at \url{https://github.com/lluiseriksson/erdos-36-minimum-overlap} (tag \texttt{v1.0.0}).
+
+\section{Open Problems}
+
+Our continuous resonant-frequency dual framework exposes three concrete directions for further breakthroughs:
+
+\begin{openproblem}[Hybrid Continuous Resonant Frequencies + Hypermetric SDP Cuts]
+With our pure primal-box + linear/quadratic Fourier relaxation, full-spectrum cosine optimization over $[0, 45]$ at $E(M_f) = 0$ saturates near $0.38054$, whereas $n = 500$ discrete Bessel SDPs with hypermetric cuts reach $0.380635$ \cite{Samar2026} (leaving a gap of $\approx 2.2 \times 10^{-4}$ to the upper bound $0.3808556$ \cite{Sonny2026}). Does coupling our sparse continuous resonant frequencies directly with low-dimensional hypermetric/sum-of-squares cuts break $0.3807$ while remaining compact enough for end-to-end Lean~4 formalization?
+\end{openproblem}
+
+\begin{openproblem}[Analytic Characterization of the Resonant Dual Spectrum]
+Why does the extremal dual measure for Erd\H{o}s's minimum overlap problem concentrate sharply on the non-integer frequencies $\xi_1 \approx 5.94, \xi_2 \approx 8.46, \xi_3 \approx 12.40, \xi_4 \approx 15.55, \dots$? Are these frequencies asymptotically governed by the zeros of a specific Bessel or Airy-type integral equation associated with the extremal step profile $f^*$?
+\end{openproblem}
+
+\begin{openproblem}[Higher-Dimensional and Weighted Minimum Overlap Constants]
+Our zero-float, zero-$\pi$ binary fixed-point kernel engine and primal-box Fourier duality generalize immediately to $d$-dimensional balanced partitions of $[-1,1]^d$ and to Erd\H{o}s's asymmetric overlap problem ($\int_{-1}^{1} f = \theta \neq 1$). What are the sharp resonant dual lower bounds as a function of $\theta \in (0, 2)$?
+\end{openproblem}
+
+\section*{Acknowledgments and AI Disclosure}
+This research was conducted by Lluis Eriksson as an independent researcher in \"Ostersund, Sweden, using Google Antigravity as an AI research and formalization assistant for dual optimization exploration, Lean~4 proof engineering, and manuscript drafting. All mathematical claims, certificates, and theorems are independently verified by the Lean~4 (\texttt{v4.31.0}) proof kernel and the standalone exact-integer Python verifier.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
